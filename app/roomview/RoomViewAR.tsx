@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -10,21 +11,22 @@ type ModelViewerElement = HTMLElement & {
   loaded: boolean;
 };
 
-type ModelViewerAttributes = React.DetailedHTMLProps<
-  React.HTMLAttributes<ModelViewerElement>,
-  ModelViewerElement
-> & {
-  src?: string;
-  alt?: string;
-  ar?: boolean;
-  "ar-modes"?: string;
-  "ar-placement"?: "floor" | "wall";
-  "ar-scale"?: "auto" | "fixed";
-  "camera-controls"?: boolean;
-  "touch-action"?: string;
-  "shadow-intensity"?: string;
-  "environment-image"?: string;
-};
+type ModelViewerAttributes =
+  React.DetailedHTMLProps<
+    React.HTMLAttributes<ModelViewerElement>,
+    ModelViewerElement
+  > & {
+    src?: string;
+    alt?: string;
+    ar?: boolean;
+    "ar-modes"?: string;
+    "ar-placement"?: "floor" | "wall";
+    "ar-scale"?: "auto" | "fixed";
+    "camera-controls"?: boolean;
+    "touch-action"?: string;
+    "shadow-intensity"?: string;
+    "environment-image"?: string;
+  };
 
 declare module "react" {
   namespace JSX {
@@ -37,34 +39,28 @@ declare module "react" {
 export default function RoomViewAR() {
   const viewerRef = useRef<ModelViewerElement>(null);
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState("Loading model…");
+  const [status, setStatus] = useState("Loading clock...");
+  const [isAndroid, setIsAndroid] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    setIsAndroid(/android/i.test(navigator.userAgent));
 
     import("@google/model-viewer/dist/model-viewer.min.js")
       .then(() => customElements.whenDefined("model-viewer"))
-      .then(() => {
-        if (!cancelled) setReady(true);
-      })
-      .catch(() => {
-        if (!cancelled) setStatus("Could not load model-viewer.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
+      .then(() => setReady(true))
+      .catch(() => setStatus("Could not load 3D viewer."));
   }, []);
 
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!ready || !viewer) return;
 
-    const onLoad = () => setStatus("Aim at a wall to place this piece.");
-    const onError = () => setStatus("The model failed to load.");
+    const onLoad = () => setStatus("Clock ready. Rotate to preview.");
+    const onError = () => setStatus("Could not load clock model.");
 
     viewer.addEventListener("load", onLoad);
     viewer.addEventListener("error", onError);
+
     if (viewer.loaded) onLoad();
 
     return () => {
@@ -76,20 +72,25 @@ export default function RoomViewAR() {
   async function placeOnWall() {
     const viewer = viewerRef.current;
     if (!viewer) return;
-  
+
     if (!viewer.canActivateAR) {
       setStatus(
-        "AR is unavailable. Try Chrome on an ARCore-supported Android device."
+        "AR isn't supported on this device. You can still rotate and preview the clock in 3D."
       );
       return;
     }
-  
+
     try {
-      setStatus("Opening augmented reality...");
+      setStatus("Starting AR...");
+
       await viewer.activateAR();
+
     } catch (error) {
-      console.error("AR activation failed:", error);
-      setStatus("Could not start AR. Please check your device compatibility.");
+      console.error("AR error:", error);
+
+      setStatus(
+        "AR couldn't start. Your 3D clock preview is still available below."
+      );
     }
   }
 
@@ -102,26 +103,26 @@ export default function RoomViewAR() {
         color: "white",
       }}
     >
-      {ready ? (
+      {ready && (
         <model-viewer
-        ref={viewerRef}
-        src={MODEL_SRC}
-        alt="Kaaliva wall clock"
-        ar
-        ar-modes="scene-viewer webxr quick-look"
-        ar-placement="wall"
-        ar-scale="fixed"
-        camera-controls
-        touch-action="pan-y"
-        shadow-intensity="1"
-        environment-image="neutral"
-        style={{
-          width: "100%",
-          height: "100%",
-          background: "#211810",
-        }}
-      />
-      ) : null}
+          ref={viewerRef}
+          src={MODEL_SRC}
+          alt="Kaaliva wall clock"
+          ar
+          ar-modes="webxr scene-viewer quick-look"
+          ar-placement="wall"
+          ar-scale="fixed"
+          camera-controls
+          touch-action="pan-y"
+          shadow-intensity="1"
+          environment-image="neutral"
+          style={{
+            width: "100%",
+            height: "100%",
+            background: "#211810",
+          }}
+        />
+      )}
 
       <div
         style={{
@@ -135,6 +136,11 @@ export default function RoomViewAR() {
       >
         <h1>Kaaliva RoomView</h1>
         <p>{status}</p>
+        <p style={{ fontSize: 12, opacity: 0.7 }}>
+          {isAndroid
+            ? "Android • 3D and AR preview"
+            : "3D and AR preview"}
+        </p>
       </div>
 
       <button
@@ -151,13 +157,12 @@ export default function RoomViewAR() {
           background: "#c87943",
           color: "white",
           fontSize: 16,
-          cursor: ready ? "pointer" : "default",
+          cursor: "pointer",
           opacity: ready ? 1 : 0.6,
         }}
       >
-        Place on wall
+        View on my wall
       </button>
     </main>
   );
 }
-//made a comment
