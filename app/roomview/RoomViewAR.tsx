@@ -1,15 +1,92 @@
-
 "use client";
 
-import { useState } from "react";
-import {
-  ZapparCanvas,
-  ZapparCamera,
-  InstantTracker,
-} from "@zappar/zappar-react-three-fiber";
+import { useEffect, useRef, useState } from "react";
+
+const MODEL_SRC = "https://modelviewer.dev/shared-assets/models/Astronaut.glb";
+
+type ModelViewerElement = HTMLElement & {
+  activateAR: () => Promise<void>;
+  canActivateAR: boolean;
+  loaded: boolean;
+};
+
+type ModelViewerAttributes = React.DetailedHTMLProps<
+  React.HTMLAttributes<ModelViewerElement>,
+  ModelViewerElement
+> & {
+  src?: string;
+  alt?: string;
+  ar?: boolean;
+  "ar-modes"?: string;
+  "ar-placement"?: "floor" | "wall";
+  "ar-scale"?: "auto" | "fixed";
+  "camera-controls"?: boolean;
+  "touch-action"?: string;
+  "shadow-intensity"?: string;
+  "environment-image"?: string;
+};
+
+declare module "react" {
+  namespace JSX {
+    interface IntrinsicElements {
+      "model-viewer": ModelViewerAttributes;
+    }
+  }
+}
 
 export default function RoomViewAR() {
-  const [placementMode, setPlacementMode] = useState(true);
+  const viewerRef = useRef<ModelViewerElement>(null);
+  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState("Loading model…");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    import("@google/model-viewer/dist/model-viewer.min.js")
+      .then(() => customElements.whenDefined("model-viewer"))
+      .then(() => {
+        if (!cancelled) setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("Could not load model-viewer.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer) return;
+
+    const onLoad = () => setStatus("Aim at a wall to place this piece.");
+    const onError = () => setStatus("The model failed to load.");
+
+    viewer.addEventListener("load", onLoad);
+    viewer.addEventListener("error", onError);
+    if (viewer.loaded) onLoad();
+
+    return () => {
+      viewer.removeEventListener("load", onLoad);
+      viewer.removeEventListener("error", onError);
+    };
+  }, [ready]);
+
+  async function placeOnWall() {
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+
+    if (!viewer.canActivateAR) {
+      setStatus(
+        "Open this page on a phone. Android sticks the model to a wall. iOS Quick Look still places it on the floor.",
+      );
+      return;
+    }
+
+    setStatus("Point at a wall, then tap to stick the model to it.");
+    await viewer.activateAR();
+  }
 
   return (
     <main
@@ -20,41 +97,39 @@ export default function RoomViewAR() {
         color: "white",
       }}
     >
-      <ZapparCanvas>
-        <ZapparCamera />
-
-        <InstantTracker placementMode={placementMode}>
-          <mesh position={[0, 0, -5]}>
-            <boxGeometry args={[0.5, 0.5, 0.5]} />
-            <meshStandardMaterial color="#c87943" />
-          </mesh>
-        </InstantTracker>
-
-        <ambientLight intensity={1.5} />
-        <directionalLight position={[2, 4, 5]} intensity={2} />
-      </ZapparCanvas>
+      {ready ? (
+        <model-viewer
+          ref={viewerRef}
+          src={MODEL_SRC}
+          alt="Kaaliva piece to place on a wall"
+          ar
+          ar-modes="webxr scene-viewer quick-look"
+          ar-placement="wall"
+          camera-controls
+          touch-action="pan-y"
+          shadow-intensity="1"
+          environment-image="neutral"
+          style={{ width: "100%", height: "100%", background: "#211810" }}
+        />
+      ) : null}
 
       <div
         style={{
           position: "absolute",
           top: 25,
-          left: 0,
-          right: 0,
+          left: 16,
+          right: 16,
           textAlign: "center",
           pointerEvents: "none",
         }}
       >
         <h1>Kaaliva RoomView</h1>
-        <p>
-          {placementMode
-            ? "Move your camera to choose a position"
-            : "Object placement confirmed"}
-        </p>
+        <p>{status}</p>
       </div>
 
       <button
-        onClick={() => setPlacementMode(false)}
-        disabled={!placementMode}
+        onClick={placeOnWall}
+        disabled={!ready}
         style={{
           position: "absolute",
           bottom: 35,
@@ -66,10 +141,11 @@ export default function RoomViewAR() {
           background: "#c87943",
           color: "white",
           fontSize: 16,
-          cursor: "pointer",
+          cursor: ready ? "pointer" : "default",
+          opacity: ready ? 1 : 0.6,
         }}
       >
-        {placementMode ? "Confirm Placement" : "Placement Confirmed"}
+        Place on wall
       </button>
     </main>
   );
