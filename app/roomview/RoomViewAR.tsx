@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const MODEL_SRC = "https://modelviewer.dev/shared-assets/models/Astronaut.glb";
+const MODEL_SRC = "/models/clock.glb";
 
 type ModelViewerElement = HTMLElement & {
   activateAR: () => Promise<void>;
