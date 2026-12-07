@@ -76,16 +76,21 @@ export default function RoomViewAR() {
   async function placeOnWall() {
     const viewer = viewerRef.current;
     if (!viewer) return;
-
+  
     if (!viewer.canActivateAR) {
       setStatus(
-        "Open this page on a phone. Android sticks the model to a wall. iOS Quick Look still places it on the floor.",
+        "AR is unavailable. Try Chrome on an ARCore-supported Android device."
       );
       return;
     }
-
-    setStatus("Point at a wall, then tap to stick the model to it.");
-    await viewer.activateAR();
+  
+    try {
+      setStatus("Opening augmented reality...");
+      await viewer.activateAR();
+    } catch (error) {
+      console.error("AR activation failed:", error);
+      setStatus("Could not start AR. Please check your device compatibility.");
+    }
   }
 
   return (
@@ -99,18 +104,23 @@ export default function RoomViewAR() {
     >
       {ready ? (
         <model-viewer
-          ref={viewerRef}
-          src={MODEL_SRC}
-          alt="Kaaliva piece to place on a wall"
-          ar
-          ar-modes="webxr scene-viewer quick-look"
-          ar-placement="wall"
-          camera-controls
-          touch-action="pan-y"
-          shadow-intensity="1"
-          environment-image="neutral"
-          style={{ width: "100%", height: "100%", background: "#211810" }}
-        />
+        ref={viewerRef}
+        src={MODEL_SRC}
+        alt="Kaaliva wall clock"
+        ar
+        ar-modes="scene-viewer webxr quick-look"
+        ar-placement="wall"
+        ar-scale="fixed"
+        camera-controls
+        touch-action="pan-y"
+        shadow-intensity="1"
+        environment-image="neutral"
+        style={{
+          width: "100%",
+          height: "100%",
+          background: "#211810",
+        }}
+      />
       ) : null}
 
       <div
